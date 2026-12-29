@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>RubUp</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:#0d0d1a; --card:#1a1a2e; --card2:#252542;
+  --accent:#7b61ff; --accent2:#00d4ff;
+  --text:#fff; --muted:#8a8aa8; --line:#2a2a45;
+  --ok:#4ade80; --bad:#f87171; --gold:#fbbf24;
+  --shadow:0 4px 16px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  font-size:15px;overflow-x:hidden}
+body{padding-bottom:70px}
+button{font-family:inherit;font-size:inherit;cursor:pointer;border:none;background:none;color:inherit}
+.app{max-width:600px;margin:0 auto;padding:12px}
+.hdr{display:flex;align-items:center;justify-content:space-between;
+  padding:12px 14px;background:var(--card);border-radius:16px;margin-bottom:12px}
+.hdr .logo{font-size:20px;font-weight:800;
+  background:linear-gradient(90deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.hdr .bal{display:flex;align-items:center;gap:6px;font-weight:700;font-size:16px}
+.hdr .bal .coin{color:var(--gold)}
+.tabs{position:fixed;bottom:0;left:0;right:0;background:var(--card);
+  border-top:1px solid var(--line);display:flex;justify-content:space-around;
+  padding:6px 0 max(6px,env(safe-area-inset-bottom));z-index:10}
+.tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;
+  padding:6px 12px;color:var(--muted);font-size:11px;border-radius:12px;transition:.2s}
+.tabs button .ic{font-size:20px}
+.tabs button.on{color:var(--text);background:rgba(123,97,255,.2)}
+.card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 10px;font-size:17px}
+.card h3{margin:10px 0 8px;font-size:14px;color:var(--muted);font-weight:600;
+  text-transform:uppercase;letter-spacing:.5px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:11px 16px;border-radius:12px;font-weight:700;font-size:14px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;
+  transition:transform .1s,opacity .2s;width:100%}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:var(--card2);color:var(--text)}
+.btn.ok{background:var(--ok);color:#04240f}
+.btn.bad{background:var(--bad);color:#2b0707}
+.btn.gold{background:var(--gold);color:#2b1d00}
+.btn.sm{padding:8px 12px;font-size:13px;border-radius:10px;width:auto}
+.btn:disabled{opacity:.5;pointer-events:none}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row.two>*{flex:1 1 calc(50% - 4px)}
+.row.three>*{flex:1 1 calc(33.3% - 6px)}
+.grid{display:grid;gap:8px}
+.item{background:var(--card2);border-radius:12px;padding:10px;
+  display:flex;align-items:center;gap:10px}
+.item .ic{font-size:26px;flex-shrink:0}
+.item .info{flex:1;min-width:0}
+.item .name{font-weight:600;font-size:14px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.item .meta{font-size:12px;color:var(--muted);margin-top:2px}
+.item .right{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.gift-btn{background:var(--card2);border-radius:12px;padding:10px;text-align:center;
+  transition:transform .1s}
+.gift-btn:active{transform:scale(.97)}
+.gift-btn .ic{font-size:28px}
+.gift-btn .nm{font-size:12px;margin-top:4px;font-weight:600}
+.gift-btn .pr{font-size:11px;color:var(--gold);margin-top:2px}
+.chip{display:inline-block;padding:3px 8px;border-radius:8px;font-size:11px;
+  font-weight:700;background:var(--card2);color:var(--muted)}
+.chip.ok{background:rgba(74,222,128,.15);color:var(--ok)}
+.chip.bad{background:rgba(248,113,113,.15);color:var(--bad)}
+.chip.gold{background:rgba(251,191,36,.15);color:var(--gold)}
+.progress{height:6px;background:var(--card2);border-radius:3px;overflow:hidden;margin-top:6px}
+.progress>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.spinner{display:inline-block;width:18px;height:18px;border:2px solid var(--line);
+  border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.center{text-align:center;padding:20px;color:var(--muted)}
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);
+  background:var(--card2);padding:12px 20px;border-radius:12px;font-weight:600;
+  box-shadow:var(--shadow);z-index:100;max-width:90vw;text-align:center;
+  animation:fadeIn .2s}
+@keyframes fadeIn{from{opacity:0;transform:translate(-50%,10px)}}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;
+  align-items:center;justify-content:center;z-index:50;padding:20px}
+.modal .box{background:var(--card);border-radius:18px;padding:20px;
+  max-width:360px;width:100%;text-align:center}
+.modal .box h3{margin:0 0 12px;font-size:18px}
+.case-anim{font-size:56px;margin:12px 0;animation:pop .5s}
+@keyframes pop{0%{transform:scale(0) rotate(-180deg)}60%{transform:scale(1.2)}
+  100%{transform:scale(1)}}
+.road{font-size:24px;letter-spacing:2px;margin:14px 0;word-break:break-all}
+.tiny{font-size:12px;color:var(--muted)}
+.upg-circle{width:150px;height:150px;border-radius:50%;margin:14px auto;
+  display:flex;align-items:center;justify-content:center;font-size:32px;
+  font-weight:800;background:conic-gradient(var(--accent) var(--p,0%),var(--card2) 0);
+  position:relative}
+.upg-circle::before{content:"";position:absolute;inset:8px;border-radius:50%;
+  background:var(--card)}
+.upg-circle span{position:relative;z-index:1}
+select,input[type=number]{background:var(--card2);color:var(--text);border:1px solid var(--line);
+  padding:10px;border-radius:10px;font-size:14px;width:100%;outline:none}
+input[type=number]{-moz-appearance:textfield}
+input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready(); tg.expand();
+if (tg.setHeaderColor) tg.setHeaderColor("#0d0d1a");
+if (tg.setBackgroundColor) tg.setBackgroundColor("#0d0d1a");
+
+const state = {
+  token: null,
+  uid: null,
+  me: null,
+  screen: "menu",
+  sub: null,
+  data: {},
+  loading: false,
+};
+
+// ---------- API ----------
+async function api(path, method="GET", body=null) {
+  const res = await fetch("/api" + path, {
+    method,
+    headers: {
+      "Authorization": "Bearer " + state.token,
+      "Content-Type": "application/json",
+    },
+    body: body ? JSON.stringify(body) : null,
+  });
+  let data = {};
+  try { data = await res.json(); } catch {}
+  if (!res.ok) throw new Error(data.error || "Ошибка сервера");
+  return data;
+}
+
+// ---------- UI utils ----------
+const $ = (html) => {
+  const t = document.createElement("template");
+  t.innerHTML = html.trim();
+  return t.content.firstChild;
+};
+const esc = (s) => String(s).replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let toastTimer = null;
+function toast(msg) {
+  document.querySelectorAll(".toast").forEach(e => e.remove());
+  const el = $(`<div class="toast">${esc(msg)}</div>`);
+  document.body.appendChild(el);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.remove(), 2200);
+}
+
+function modal(content) {
+  const m = $(`<div class="modal"><div class="box">${content}</div></div>`);
+  m.addEventListener("click", e => { if (e.target === m) m.remove(); });
+  document.body.appendChild(m);
+  return m;
+}
+
+function spinner() {
+  return `<div class="center"><div class="spinner"></div></div>`;
+}
+
+// ---------- Auth ----------
+async function init() {
+  try {
+    const r = await fetch("/api/auth", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ initData: tg.initData || "" }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "auth failed");
+    state.token = d.token;
+    state.uid = d.uid;
+    await loadMe();
+    render();
+  } catch (e) {
+    document.getElementById("app").innerHTML =
+      `<div style="padding:40px;text-align:center;color:#f87171">
+        Ошибка авторизации: ${esc(e.message)}</div>`;
+  }
+}
+
+async function loadMe() {
+  state.me = await api("/me");
+}
+
+// ---------- Screens ----------
+function screenMenu() {
+  const m = state.me;
+  return `
+    ${header()}
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="tiny">Баланс</div>
+          <div style="font-size:26px;font-weight:800">
+            ${m.balance} <span style="color:var(--gold);font-size:18px">🌐</span>
+          </div>
+        </div>
+        <div style="text-align:right">
+          <div class="tiny">RubUp ID</div>
+          <div style="font-weight:700">#${m.rubup_id ?? "—"}</div>
+        </div>
+      </div>
+      <div class="progress" style="margin-top:10px">
+        <div style="width:${Math.min(100, m.streak/7*100)}%"></div>
+      </div>
+      <div class="tiny" style="margin-top:4px">
+        Серия /daily: ${m.streak} дн.
+        ${m.daily_ready ? `· сегодня +${m.daily_amount} 🌐` : `· следующий через ${Math.ceil((86400-(Date.now()/1000-m.seen))/3600)} ч`}
+      </div>
+    </div>
+    <div class="grid" style="grid-template-columns:1fr 1fr">
+      ${navBtn("🎰 Игры", "games")}
+      ${navBtn("🎒 Инвентарь", "inventory")}
+      ${navBtn("📋 Задания", "tasks")}
+      ${navBtn("🎖 Достижения", "ach")}
+      ${navBtn("🏆 Топ", "top")}
+      ${navBtn("🎄 Адвент", "advent")}
+      ${navBtn("📢 Что нового", "news")}
+      ${navBtn("👤 Профиль", "profile")}
+    </div>
+  `;
+}
+
+function header() {
+  return `
+    <div class="hdr">
+      <div class="logo">🚀 RubUp</div>
+      <div class="bal"><span class="coin">🌐</span>${state.me ? state.me.balance : 0}</div>
+    </div>
+  `;
+}
+
+function navBtn(label, screen) {
+  return `<button class="gift-btn" data-nav="${screen}" style="padding:18px 10px">
+    <div style="font-size:22px">${label.split(" ")[0]}</div>
+    <div class="nm">${label.split(" ").slice(1).join(" ")}</div>
+  </button>`;
+}
+
+// ---------- Games menu ----------
+function screenGames() {
+  return `
+    ${header()}
+    <div class="card">
+      <h2>🎰 Мини игры</h2>
+      <div class="grid" style="grid-template-columns:1fr 1fr">
+        ${navBtn("📦 Кейсы", "cases")}
+        ${navBtn("⬆️ Апгрейдер", "upgrader")}
+        ${navBtn("🐮 Коровка", "road")}
+        ${navBtn("🚀 Ракетка", "rocket")}
+      </div>
+    </div>
+  `;
+}
+
+// ---------- Cases ----------
+async function screenCases() {
+  if (!state.data.cases) {
+    state.data.cases = await api("/cases");
+  }
+  if (state.sub && state.sub.type === "case") {
+    return renderCaseDetail(state.sub.caseIdx);
+  }
+  const groups = state.data.cases.map((g, gi) => `
+    <div class="card">
+      <h3>${esc(g.title)}</h3>
+      <div class="grid" style="grid-template-columns:1fr 1fr">
+        ${g.cases.map((c, ci) => {
+          const idx = gi*5 + ci;
+          return `<button class="gift-btn" data-case="${idx}">
+            <div class="ic">📦</div>
+            <div class="nm">${esc(c.name)}</div>
+            <div class="pr">${c.price} 🌐</div>
+          </button>`;
+        }).join("")}
+      </div>
+    </div>`).join("");
+  return header() + groups;
+}
+
+async function renderCaseDetail(idx) {
+  const c = state.data.cases[Math.floor(idx/5)].cases[idx%5];
+  const drops = state.data.caseDrops && state.data.caseDrops[idx];
+  // Кнопки открытия
+  return `
+    ${header()}
+    <div class="card">
+      <button class="btn ghost sm" data-nav="cases" style="margin-bottom:10px">⬅️ Назад</button>
+      <h2>${esc(c.name)}</h2>
+      <div class="tiny">Цена: ${c.price} 🌐</div>
+      <div class="row two" style="margin-top:12px">
+        <button class="btn" data-open-case="${idx}:1">Открыть ×1</button>
+        <button class="btn ghost" data-open-case="${idx}:5">×5</button>
+        <button class="btn ghost" data-open-case="${idx}:10">×10</button>
+        <button class="btn ghost" data-open-case="${idx}:25">×25</button>
+      </div>
+    </div>
+  `;
+}
+
+// ---------- Inventory ----------
+async function screenInventory() {
+  state.data.inv = await api("/inventory");
+  const inv = state.data.inv;
+  if (!inv.items.length) {
+    return header() + `<div class="card"><div class="center">🎒 Подарков нет</div></div>`;
+  }
+  const items = inv.items.map(it => `
+    <div class="item" data-inv-gift="${it.gift}">
+      <div class="ic">${esc(it.name.split(" ")[0])}</div>
+      <div class="info">
+        <div class="name">${esc(it.name)}</div>
+        <div class="meta">${it.value} ⭐ · ×${it.count}</div>
+      </div>
+      <div class="right">
+        <span class="chip gold">${it.value}⭐</span>
+      </div>
+    </div>`).join("");
+  const withdraws = inv.withdraws.length ? `
+    <div class="card">
+      <h3>Заявки на вывод</h3>
+      ${inv.withdraws.map(w => `
+        <div class="item" style="margin-bottom:6px">
+          <div class="info"><div class="name">№${w.id} · ${w.gift} ⭐</div>
+          <div class="meta">${esc(w.status)}</div></div>
+        </div>`).join("")}
+    </div>` : "";
+  return `
+    ${header()}
+    <div class="card">
+      <div style="display:flex;justify-content:space-between">
+        <div><div class="tiny">Всего</div>
+        <div style="font-weight:700">${inv.total} 🎁</div></div>
+        <div style="text-align:right"><div class="tiny">Стоимость</div>
+        <div style="font-weight:700;color:var(--gold)">${inv.worth} ⭐</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Подарки</h3>
+      <div class="grid">${items}</div>
+    </div>
+    ${withdraws}
+  `;
+}
+
+// ---------- Upgrader ----------
+async function screenUpgrader() {
+  if (state.sub && state.sub.type === "upg" && state.sub.src != null) {
+    return renderUpgDetail(state.sub.src);
+  }
+  state.data.inv = await api("/inventory");
+  if (!state.data.inv.items.length) {
+    return header() + `<div class="card"><div class="center">🎒 Нет подарков</div></div>`;
+  }
+  return `
+    ${header()}
+    <div class="card">
+      <h2>⬆️ Апгрейдер</h2>
+      <div class="tiny">Выбери подарок для улучшения</div>
+      <div class="grid" style="margin-top:10px">
+        ${state.data.inv.items.map(it => `
+          <button class="item" data-upg-src="${it.gift}">
+            <div class="ic">${esc(it.name.split(" ")[0])}</div>
+            <div class="info">
+              <div class="name">${esc(it.name)}</div>
+              <div class="meta">${it.value} ⭐ · ×${it.count}</div>
+            </div>
+            <div class="right"><span class="chip">➡️</span></div>
+          </button>`).join("")}
+      </div>
+    </div>
+  `;
+}
+
+async function renderUpgDetail(src) {
+  const d = await api("/upgrader/targets", "POST", { src });
+  state.data.upg = d;
+  return `
+    ${header()}
+    <div class="card">
+      <button class="btn ghost sm" data-nav="upgrader" style="margin-bottom:10px">⬅️ Назад</button>
+      <h2>${esc(d.src_name)}</h2>
+      <div class="tiny">Стоимость: ${d.src_value} ⭐</div>
+      <h3 style="margin-top:14px">Цели</h3>
+      <div class="grid" style="grid-template-columns:1fr 1fr">
+        ${d.targets.map(t => `
+          <button class="gift-btn" data-upg-dst="${src}:${t.gift}">
+            <div class="ic">${esc(t.name.split(" ")[0])}</div>
+            <div class="nm">${esc(t.name)}</div>
+            <div class="pr">${t.value} ⭐ · ${t.chance}%</div>
+          </button>`).join("")}
+      </div>
+    </div>
+  `;
+}
+
+// ---------- Road (Коровка) ----------
+async function screenRoad() {
+  const s = await api("/road/state");
+  state.data.road = s;
+  if (!s.active) {
+    return `
+      ${header()}
+      <div class="card">
+        <h2>🐮 Коровка</h2>
+        <div class="tiny">Выбери сложность</div>
+        <div class="grid" style="margin-top:10px">
+          ${s.levels.map(l => `
+            <button class="item" data-road-diff="${l.diff}">
+              <div class="ic">${["🟢","🟡","🟠","🔴"][l.diff]}</div>
+              <div class="info"><div class="name">${esc(l.name)}</div>
+              <div class="meta">шанс аварии ${Math.round(l.crash*100)}% за шаг</div></div>
+              <div class="right"><span class="chip">➡️</span></div>
+            </button>`).join("")}
+        </div>
+      </div>
+    `;
+  }
+  // Active game
+  if (state.sub && state.sub.type === "roadBet") {
+    return renderRoadBet(s.diff);
+  }
+  const dots = "🟩".repeat(s.step) + "🐮" + "⬜".repeat(s.steps - s.step);
+  const stake = s.item === null ? `${s.bet} 🌐` : `${s.item_name} (${s.bet} ⭐)`;
+  return `
+    ${header()}
+    <div class="card">
+      <h2>🐮 Коровка · ${esc(s.diff_name)}</h2>
+      <div class="tiny">Ставка: ${stake}</div>
+      <div class="road">${dots}</div>
+      <div style="display:flex;justify-content:space-between">
+        <div><div class="tiny">Текущий выигрыш</div>
+        <div style="font-size:22px;font-weight:800">${s.win} 🌐</div></div>
+        <div style="text-align:right"><div class="tiny">Множитель</div>
+        <div style="font-weight:700">×${s.mult.toFixed(2)}</div></div>
+      </div>
+      <div class="row two" style="margin-top:12px">
+        <button class="btn" data-road-go>➡️ Шаг (×${s.next_mult?.toFixed(2) ?? "—"})</button>
+        ${s.step > 0 ? `<button class="btn gold" data-road-take>💰 Забрать ${s.win}</button>` : ""}
+      </div>
+      <button class="btn ghost sm" data-nav="games" style="margin-top:8px">⏸ В меню</button>
+    </div>
+  `;
+}
+
+async function renderRoadBet(diff) {
+  const s = state.data.road;
+  return `
+    ${header()}
+    <div class="card">
+      <button class="btn ghost sm" data-road-cancel-bet style="margin-bottom:10px">⬅️ Назад</button>
+      <h2>${esc(s.levels[diff].name)}</h2>
+      <div class="row two" style="margin-top:10px">
+        ${s.bets.map(b => `<button class="btn ghost" data-road-bet="${diff}:${b}">${b} 🌐</button>`).join("")}
+      </div>
+    </div>
+  `;
+}
+
+// ---------- Rocket ----------
+async function screenRocket() {
+  const s = await api("/rocket/status");
+  state.data.rocket = s;
+  if (s.active) {
+    // auto-updating
+    setTimeout(() => { if (state.screen === "rocket") render(); }, 500);
+    const stake = s.item === null ? `${s.bet} 🌐` : `${s.item_name} (${s.bet} ⭐)`;
+    return `
+      ${header()}
+      <div class="card">
+        <h2>🚀 Ракетка</h2>
+        <div class="tiny">Ставка: ${stake}</div>
+        <div class="case-anim" style="font-size:72px">🚀</div>
+        <div style="text-align:center;font-size:36px;font-weight:800">
+          ${s.mult.toFixed(2)}×</div>
+        <div class="tiny" style="text-align:center;margin-top:6px">
+          Выигрыш: ${s.win} 🌐</div>
+        <button class="btn gold" data-rocket-take style="margin-top:14px">
+          💰 Забрать ${s.win} 🌐</button>
+      </div>
+    `;
+  }
+  if (state.sub && state.sub.type === "rocketBet") {
+    return renderRocketBet();
+  }
+  return `
+    ${header()}
+    <div class="card">
+      <h2>🚀 Ракетка</h2>
+      <div class="tiny">Забери выигрыш до взрыва!</div>
+      <div class="row two" style="margin-top:12px">
+        ${ROAD_BETS.map(b => `<button class="btn ghost" data-rocket-bet="${b}">${b} 🌐</button>`).join("")}
+      </div>
+    </div>
+  `;
+}
+
+// ---------- Tasks ----------
+async function screenTasks() {
+  state.data.tasks = await api("/tasks");
+  const out = state.data.tasks.map(period => `
+    <div class="card">
+      <h3>${esc(period.title)}</h3>
+      <div class="grid">
+        ${period.tasks.map(t => `
+          <div class="item">
+            <div class="ic">${t.claimed ? "✅" : t.ready ? "🎁" : "⬜"}</div>
+            <div class="info">
+              <div class="name">${esc(t.name)}</div>
+              <div class="meta">${t.progress}/${t.need} · награда ${t.reward} 🌐</div>
+              <div class="progress"><div style="width:${t.progress/t.need*100}%"></div></div>
+            </div>
+            ${t.ready ? `<div class="right">
+              <button class="btn ok sm" data-claim-task="${esc(t.key)}">Забрать</button>
+            </div>` : ""}
+          </div>`).join("")}
+      </div>
+    </div>`).join("");
+  return header() + out;
+}
+
+// ---------- Achievements ----------
+async function screenAch() {
+  state.data.ach = await api("/achievements");
+  const out = state.data.ach.map(cat => `
+    <div class="card">
+      <h3>${esc(cat.title)}</h3>
+      <div class="grid">
+        ${cat.items.map(it => `
+          <div class="item">
+            <div class="ic">${it.earned ? "✅" : "⬜"}</div>
+            <div class="info">
+              <div class="name">${esc(it.name)}</div>
+              <div class="meta">${it.progress}/${it.need} · +${it.reward} 🌐</div>
+            </div>
+          </div>`).join("")}
+      </div>
+    </div>`).join("");
+  return header() + out;
+}
+
+// ---------- Top ----------
+async function screenTop() {
+  state.data.top = await api("/top");
+  const out = state.data.top.top.map(t => `
+    <div class="item">
+      <div class="ic">${t.place === 1 ? "🥇" : t.place === 2 ? "🥈" : t.place === 3 ? "🥉" : t.place}</div>
+      <div class="info">
+        <div class="name">${esc(t.name)}</div>
+        <div class="meta">${t.wins} удачных апгрейдов</div>
+      </div>
+      ${t.prize ? `<div class="right"><span class="chip gold">+${t.prize} 🌐</span></div>` : ""}
+    </div>`).join("");
+  return header() + `
+    <div class="card">
+      <h2>🏆 Топ недели</h2>
+      <div class="tiny">Призы: ${state.data.top.prizes.join(", ")} 🌐</div>
+      <div class="grid" style="margin-top:10px">${out || '<div class="center">Пока пусто</div>'}</div>
+    </div>
+  `;
+}
+
+// ---------- Advent ----------
+async function screenAdvent() {
+  state.data.advent = await api("/advent");
+  const a = state.data.advent;
+  if (!a.open) return header() + `<div class="card"><div class="center">🎄 Адвент закрыт</div></div>`;
+  return header() + `
+    <div class="card">
+      <h2>🎄 Адвент-календарь</h2>
+      <div class="tiny">Заходи каждый день до 2 января!</div>
+      <div class="grid" style="margin-top:10px">
+        ${a.days.map(d => `
+          <div class="item">
+            <div class="ic">${d.state === "taken" ? "✅" : d.state === "today" ? "🎁" : d.state === "locked" ? "🔒" : "✖️"}</div>
+            <div class="info"><div class="name">День ${d.day}</div>
+            <div class="meta">${esc(d.prize)}</div></div>
+          </div>`).join("")}
+      </div>
+      ${a.can_claim ? `<button class="btn gold" data-advent-claim style="margin-top:12px">
+        🎁 Открыть окошко №${a.day}</button>` : ""}
+    </div>
+  `;
+}
+
+// ---------- News ----------
+async function screenNews() {
+  state.data.news = await api("/news");
+  const out = state.data.news.map(n => `
+    <div class="card">
+      <div class="tiny">${esc(n.date)}</div>
+      <div style="margin-top:6px;white-space:pre-wrap">${esc(n.text)}</div>
+    </div>`).join("");
+  return header() + (out || `<div class="card"><div class="center">Пока пусто</div></div>`);
+}
+
+// ---------- Profile ----------
+async function screenProfile() {
+  const m = state.me;
+  return `
+    ${header()}
+    <div class="card">
+      <h2>👤 Профиль</h2>
+      <div class="grid">
+        <div class="item"><div class="ic">🆔</div><div class="info">
+          <div class="name">RubUp ID #${m.rubup_id ?? "—"}</div>
+          <div class="meta">DayGram ID: ${m.uid}</div></div></div>
+        <div class="item"><div class="ic">💰</div><div class="info">
+          <div class="name">${m.balance} 🌐</div>
+          <div class="meta">Баланс</div></div></div>
+        <div class="item"><div class="ic">🔥</div><div class="info">
+          <div class="name">Серия ${m.streak} дн.</div>
+          <div class="meta">${m.daily_ready ? "Ежедневный бонус готов!" : "Бонус уже получен"}</div></div></div>
+      </div>
+      <button class="btn" data-daily ${m.daily_ready ? "" : "disabled"} style="margin-top:12px">
+        ${m.daily_ready ? `🎁 Забрать ${m.daily_amount} 🌐` : "⏳ Уже забрано"}</button>
+    </div>
+  `;
+}
+
+// ---------- Render router ----------
+async function render() {
+  const app = document.getElementById("app");
+  app.innerHTML = header() + spinner();
+  try {
+    let html = "";
+    switch (state.screen) {
+      case "menu": html = screenMenu(); break;
+      case "games": html = screenGames(); break;
+      case "cases": html = await screenCases(); break;
+      case "inventory": html = await screenInventory(); break;
+      case "upgrader": html = await screenUpgrader(); break;
+      case "road": html = await screenRoad(); break;
+      case "rocket": html = await screenRocket(); break;
+      case "tasks": html = await screenTasks(); break;
+      case "ach": html = await screenAch(); break;
+      case "top": html = await screenTop(); break;
+      case "advent": html = await screenAdvent(); break;
+      case "news": html = await screenNews(); break;
+      case "profile": html = await screenProfile(); break;
+      default: html = screenMenu();
+    }
+    app.innerHTML = html + tabs();
+    bind();
+  } catch (e) {
+    app.innerHTML = header() + `
+      <div class="card"><div class="center" style="color:var(--bad)">
+        Ошибка: ${esc(e.message)}</div>
+      <button class="btn ghost" onclick="render()" style="margin-top:10px">Повторить</button></div>` + tabs();
+    bind();
+  }
+}
+
+function tabs() {
+  const items = [
+    ["menu", "🏠", "Меню"],
+    ["games", "🎰", "Игры"],
+    ["inventory", "🎒", "Инвентарь"],
+    ["profile", "👤", "Профиль"],
+  ];
+  return `<div class="tabs">
+    ${items.map(([id, ic, lb]) => `
+      <button class="${state.screen === id ? "on" : ""}" data-nav="${id}">
+        <span class="ic">${ic}</span>${lb}</button>`).join("")}
+  </div>`;
+}
+
+// ---------- Event binding ----------
+function bind() {
+  document.querySelectorAll("[data-nav]").forEach(el => {
+    el.addEventListener("click", () => {
+      state.screen = el.dataset.nav;
+      state.sub = null;
+      state.data.caseDrops = null;
+      render();
+    });
+  });
+  document.querySelectorAll("[data-case]").forEach(el => {
+    el.addEventListener("click", () => {
+      state.sub = { type: "case", caseIdx: +el.dataset.case };
+      render();
+    });
+  });
+  document.querySelectorAll("[data-open-case]").forEach(el => {
+    el.addEventListener("click", async () => {
+      const [idx, cnt] = el.dataset.openCase.split(":").map(Number);
+      el.disabled = true;
+      try {
+        const r = await api("/cases/open", "POST", { index: idx, count: cnt });
+        state.me.balance = r.balance;
+        const dropsHtml = r.drops.map(d => `
+          <div class="item">
+            <div class="ic">${esc(d.name.split(" ")[0])}</div>
+            <div class="info"><div class="name">${esc(d.name)}</div>
+            <div class="meta">${d.value} ⭐ × ${d.count}</div></div>
+          </div>`).join("");
+        modal(`
+          <h3>${esc(r.case)}</h3>
+          <div class="tiny">Потрачено ${r.cost} 🌐</div>
+          <div class="grid" style="margin-top:12px;text-align:left">${dropsHtml}</div>
+          <div class="tiny" style="margin-top:8px">Стоимость дропа: ${r.total_value} ⭐</div>
+          <button class="btn" style="margin-top:12px" onclick="this.closest('.modal').remove();render()">
+            Ок</button>
+        `);
+      } catch (e) { toast(e.message); }
+      el.disabled = false;
+    });
+  });
+
+  // Inventory
+  document.querySelectorAll("[data-inv-gift]").forEach(el => {
+    el.addEventListener("click", () => {
+      const gift = +el.dataset.invGift;
+      const item = state.data.inv.items.find(x => x.gift === gift);
+      modal(`
+        <h3>${esc(item.name)}</h3>
+        <div class="tiny">${item.value} ⭐ × ${item.count}</div>
+        <div class="row two" style="margin-top:12px">
+          <button class="btn ghost" data-sell="${gift}">💰 Продать (${Math.floor(item.value*0.8)} 🌐)</button>
+          ${item.value >= 15 ? `<button class="btn" data-withdraw="${gift}">📤 Вывести</button>` : ""}
+        </div>
+        <button class="btn ghost sm" style="margin-top:8px" onclick="this.closest('.modal').remove()">Отмена</button>
+      `);
+      document.querySelectorAll("[data-sell]").forEach(b => b.addEventListener("click", async () => {
+        try {
+          const r = await api("/inventory/sell", "POST", { gift: +b.dataset.sell, count: 1 });
+          toast(`+${r.coins} 🌐`);
+          state.me.balance = r.balance;
+          document.querySelector(".modal")?.remove();
+          render();
+        } catch (e) { toast(e.message); }
+      }));
+      document.querySelectorAll("[data-withdraw]").forEach(b => b.addEventListener("click", async () => {
+        try {
+          const r = await api("/inventory/withdraw", "POST", { gift: +b.dataset.withdraw });
+          toast(`Заявка №${r.id} создана`);
+          document.querySelector(".modal")?.remove();
+          render();
+        } catch (e) { toast(e.message); }
+      }));
+    });
+  });
+
+  // Upgrader
+  document.querySelectorAll("[data-upg-src]").forEach(el => {
+    el.addEventListener("click", () => {
+      state.sub = { type: "upg", src: +el.dataset.upgSrc };
+      render();
+    });
+  });
+  document.querySelectorAll("[data-upg-dst]").forEach(el => {
+    el.addEventListener("click", async () => {
+      const [src, dst] = el.dataset.upgDst.split(":").map(Number);
+      el.disabled = true;
+      try {
+        const r = await api("/upgrader/do", "POST", { src, dst });
+        state.sub = null;
+        await loadMe();
+        modal(`
+          <div class="case-anim" style="font-size:56px">${r.win ? "🎉" : "💥"}</div>
+          <h3>${r.win ? "Успех!" : "Не повезло"}</h3>
+          <div>${r.win ? `Ты получил ${esc(r.result.name)} (${r.result.value} ⭐)`
+                      : `${esc(r.result.name)} сгорел`}</div>
+          <div class="tiny" style="margin-top:8px">Шанс был ${r.chance}%</div>
+          <button class="btn" style="margin-top:12px" onclick="this.closest('.modal').remove();render()">Ок</button>
+        `);
+      } catch (e) { toast(e.message); el.disabled = false; }
+    });
+  });
+
+  // Road
+  document.querySelectorAll("[data-road-diff]").forEach(el => {
+    el.addEventListener("click", () => {
+      state.sub = { type: "roadBet", diff: +el.dataset.roadDiff };
+      render();
+    });
+  });
+  document.querySelectorAll("[data-road-bet]").forEach(el => {
+    el.addEventListener("click", async () => {
+      const [diff, bet] = el.dataset.roadBet.split(":").map(Number);
+      el.disabled = true;
+      try {
+        await api("/road/start", "POST", { diff, bet });
+        state.sub = null;
+        await loadMe();
+        render();
+      } catch (e) { toast(e.message); el.disabled = false; }
+    });
+  });
+  document.querySelector("[data-road-go]")?.addEventListener("click", async (el) => {
+    el.disabled = true;
+    try {
+      const r = await api("/road/go", "POST", {});
+      if (r.crashed) {
+        state.sub = null;
+        modal(`<div class="case-anim">💥</div><h3>Авария!</h3>
+          <div>Сгорело: ${r.lost} ${r.lost_item != null ? "⭐" : "🌐"}</div>
+          <button class="btn" style="margin-top:12px" onclick="this.closest('.modal').remove();render()">Ок</button>`);
+      } else if (r.finish) {
+        state.sub = null;
+        await loadMe();
+        modal(`<div class="case-anim">🏁</div><h3>Финиш!</h3>
+          <div>Выигрыш: ${r.win} 🌐 (×${r.mult.toFixed(2)})</div>
+          <button class="btn" style="margin-top:12px" onclick="this.closest('.modal').remove();render()">Ок</button>`);
+      } else {
+        render();
+      }
+    } catch (e) { toast(e.message); }
+  });
+  document.querySelector("[data-road-take]")?.addEventListener("click", async (el) => {
+    el.disabled = true;
+    try {
+      const r = await api("/road/take", "POST", {});
+      state.sub = null;
+      await loadMe();
+      modal(`<div class="case-anim">💰</div><h3>Забрано!</h3>
+        <div>${r.win} 🌐 (×${r.mult.toFixed(2)})</div>
+        <button class="btn" style="margin-top:12px" onclick="this.closest('.modal').remove();render()">Ок</button>`);
+    } catch (e) { toast(e.message); }
+  });
+  document.querySelector("[data-road-cancel-bet]")?.addEventListener("click", () => {
+    state.sub = null;
+    render();
+  });
+
+  // Rocket
+  document.querySelectorAll("[data-rocket-bet]").forEach(el => {
+    el.addEventListener("click", async () => {
+      el.disabled = true;
+      try {
+        await api("/rocket/start", "POST", { bet: +el.dataset.rocketBet });
+        state.sub = null;
+        await loadMe();
+        render();
+      } catch (e) { toast(e.message); el.disabled = false; }
+    });
+  });
+  document.querySelector("[data-rocket-take]")?.addEventListener("click", async (el) => {
+    el.disabled = true;
+    try {
+      const r = await api("/rocket/take", "POST", {});
+      await loadMe();
+      modal(`<div class="case-anim">💰</div><h3>Забрано!</h3>
+        <div>${r.win} 🌐 (×${r.mult.toFixed(2)})</div>
+        <button class="btn" style="margin-top:12px" onclick="this.closest('.modal').remove();render()">Ок</button>`);
+    } catch (e) { toast(e.message); render(); }
+  });
+
+  // Daily
+  document.querySelector("[data-daily]")?.addEventListener("click", async (el) => {
+    el.disabled = true;
+    try {
+      const r = await api("/daily", "POST", {});
+      toast(`+${r.amount} 🌐 · серия ${r.streak} дн.`);
+      await loadMe();
+      render();
+    } catch (e) { toast(e.message); el.disabled = false; }
+  });
+
+  // Tasks
+  document.querySelectorAll("[data-claim-task]").forEach(el => {
+    el.addEventListener("click", async () => {
+      el.disabled = true;
+      try {
+        const r = await api("/tasks/claim", "POST", { key: el.dataset.claimTask });
+        toast(`+${r.amount} 🌐`);
+        await loadMe();
+        render();
+      } catch (e) { toast(e.message); el.disabled = false; }
+    });
+  });
+
+  // Advent
+  document.querySelector("[data-advent-claim]")?.addEventListener("click", async (el) => {
+    el.disabled = true;
+    try {
+      const r = await api("/advent/claim", "POST", {});
+      if (r.type === "coins") toast(`+${r.amount} 🌐`);
+      else toast(`🎁 ${r.name} (${r.value} ⭐)`);
+      await loadMe();
+      render();
+    } catch (e) { toast(e.message); el.disabled = false; }
+  });
+}
+
+// ---------- Start ----------
+init();
+</script>
+</body>
+</html>
