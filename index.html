@@ -135,9 +135,13 @@ async function api(path, method="GET", body=null) {
     },
     body: body ? JSON.stringify(body) : null,
   });
+  const text = await res.text();
   let data = {};
-  try { data = await res.json(); } catch {}
-  if (!res.ok) throw new Error(data.error || "Ошибка сервера");
+  if (text) {
+    try { data = JSON.parse(text); }
+    catch { throw new Error(`Сервер вернул не JSON (${res.status}): ${text.slice(0, 120)}`); }
+  }
+  if (!res.ok) throw new Error(data.error || `Ошибка ${res.status}`);
   return data;
 }
 
@@ -178,7 +182,12 @@ async function init() {
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({ initData: tg.initData || "" }),
     });
-    const d = await r.json();
+    const text = await r.text();
+    let d = {};
+    if (text) {
+      try { d = JSON.parse(text); }
+      catch { throw new Error(`Сервер вернул не JSON (${r.status})`); }
+    }
     if (!r.ok) throw new Error(d.error || "auth failed");
     state.token = d.token;
     state.uid = d.uid;
@@ -187,7 +196,12 @@ async function init() {
   } catch (e) {
     document.getElementById("app").innerHTML =
       `<div style="padding:40px;text-align:center;color:#f87171">
-        Ошибка авторизации: ${esc(e.message)}</div>`;
+        <div style="font-size:40px">⚠️</div>
+        <div style="margin-top:10px">Ошибка авторизации</div>
+        <div style="font-size:12px;color:#8a8aa8;margin-top:8px">${esc(e.message)}</div>
+        <button class="btn" style="margin-top:20px;max-width:200px" onclick="location.reload()">
+          Повторить</button>
+      </div>`;
   }
 }
 
@@ -293,8 +307,6 @@ async function screenCases() {
 
 async function renderCaseDetail(idx) {
   const c = state.data.cases[Math.floor(idx/5)].cases[idx%5];
-  const drops = state.data.caseDrops && state.data.caseDrops[idx];
-  // Кнопки открытия
   return `
     ${header()}
     <div class="card">
@@ -429,7 +441,6 @@ async function screenRoad() {
       </div>
     `;
   }
-  // Active game
   if (state.sub && state.sub.type === "roadBet") {
     return renderRoadBet(s.diff);
   }
@@ -473,9 +484,20 @@ async function renderRoadBet(diff) {
 // ---------- Rocket ----------
 async function screenRocket() {
   const s = await api("/rocket/status");
-  state.data.rocket = s;
+
+  // Взрыв — сервер вернул crashed:true
+  if (s.crashed) {
+    return header() + `
+      <div class="card" style="text-align:center">
+        <div class="case-anim">💥</div>
+        <h2>Ракета взорвалась на ${s.crash.toFixed(2)}×</h2>
+        <div class="tiny">Сгорело: ${s.lost} ${s.item !== null ? "⭐" : "🌐"}</div>
+        <button class="btn" style="margin-top:14px" data-rocket-again>🔁 Играть ещё</button>
+        <button class="btn ghost sm" style="margin-top:8px" data-nav="games">⬅️ Назад</button>
+      </div>`;
+  }
+
   if (s.active) {
-    // auto-updating
     setTimeout(() => { if (state.screen === "rocket") render(); }, 500);
     const stake = s.item === null ? `${s.bet} 🌐` : `${s.item_name} (${s.bet} ⭐)`;
     return `
@@ -493,16 +515,15 @@ async function screenRocket() {
       </div>
     `;
   }
-  if (state.sub && state.sub.type === "rocketBet") {
-    return renderRocketBet();
-  }
+
   return `
     ${header()}
     <div class="card">
       <h2>🚀 Ракетка</h2>
       <div class="tiny">Забери выигрыш до взрыва!</div>
       <div class="row two" style="margin-top:12px">
-        ${ROAD_BETS.map(b => `<button class="btn ghost" data-rocket-bet="${b}">${b} 🌐</button>`).join("")}
+        ${[10,50,100,500,1000].map(b =>
+          `<button class="btn ghost" data-rocket-bet="${b}">${b} 🌐</button>`).join("")}
       </div>
     </div>
   `;
@@ -800,8 +821,8 @@ function bind() {
       } catch (e) { toast(e.message); el.disabled = false; }
     });
   });
-  document.querySelector("[data-road-go]")?.addEventListener("click", async (el) => {
-    el.disabled = true;
+  document.querySelector("[data-road-go]")?.addEventListener("click", async (ev) => {
+    ev.currentTarget.disabled = true;
     try {
       const r = await api("/road/go", "POST", {});
       if (r.crashed) {
@@ -820,8 +841,8 @@ function bind() {
       }
     } catch (e) { toast(e.message); }
   });
-  document.querySelector("[data-road-take]")?.addEventListener("click", async (el) => {
-    el.disabled = true;
+  document.querySelector("[data-road-take]")?.addEventListener("click", async (ev) => {
+    ev.currentTarget.disabled = true;
     try {
       const r = await api("/road/take", "POST", {});
       state.sub = null;
@@ -848,8 +869,8 @@ function bind() {
       } catch (e) { toast(e.message); el.disabled = false; }
     });
   });
-  document.querySelector("[data-rocket-take]")?.addEventListener("click", async (el) => {
-    el.disabled = true;
+  document.querySelector("[data-rocket-take]")?.addEventListener("click", async (ev) => {
+    ev.currentTarget.disabled = true;
     try {
       const r = await api("/rocket/take", "POST", {});
       await loadMe();
@@ -858,16 +879,19 @@ function bind() {
         <button class="btn" style="margin-top:12px" onclick="this.closest('.modal').remove();render()">Ок</button>`);
     } catch (e) { toast(e.message); render(); }
   });
+  document.querySelector("[data-rocket-again]")?.addEventListener("click", () => {
+    render();
+  });
 
   // Daily
-  document.querySelector("[data-daily]")?.addEventListener("click", async (el) => {
-    el.disabled = true;
+  document.querySelector("[data-daily]")?.addEventListener("click", async (ev) => {
+    ev.currentTarget.disabled = true;
     try {
       const r = await api("/daily", "POST", {});
       toast(`+${r.amount} 🌐 · серия ${r.streak} дн.`);
       await loadMe();
       render();
-    } catch (e) { toast(e.message); el.disabled = false; }
+    } catch (e) { toast(e.message); ev.currentTarget.disabled = false; }
   });
 
   // Tasks
@@ -884,15 +908,15 @@ function bind() {
   });
 
   // Advent
-  document.querySelector("[data-advent-claim]")?.addEventListener("click", async (el) => {
-    el.disabled = true;
+  document.querySelector("[data-advent-claim]")?.addEventListener("click", async (ev) => {
+    ev.currentTarget.disabled = true;
     try {
       const r = await api("/advent/claim", "POST", {});
       if (r.type === "coins") toast(`+${r.amount} 🌐`);
       else toast(`🎁 ${r.name} (${r.value} ⭐)`);
       await loadMe();
       render();
-    } catch (e) { toast(e.message); el.disabled = false; }
+    } catch (e) { toast(e.message); ev.currentTarget.disabled = false; }
   });
 }
 
